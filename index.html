@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Zone - Master Admin Control</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        body { background-color: #080c10; color: #d1d5db; font-family: system-ui, -apple-system, sans-serif; }
+        .dark-card { background-color: #0d1219; border: 1px solid #1a222d; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #080c10; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+    </style>
+</head>
+<body class="p-3 md:p-6">
+
+    <!-- Login Modal Section -->
+    <div id="adminLoginModal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0d1219] border border-gray-800 p-6 rounded-xl w-full max-w-sm shadow-2xl">
+            <h2 class="text-xl font-bold text-white mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-user-shield text-emerald-400"></i> Admin Authorization
+            </h2>
+            <p class="text-xs text-gray-400 mb-5">Enter Master Credentials to Access Control Panel</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] uppercase font-bold text-gray-400 block mb-1">Username</label>
+                    <input type="text" id="adminUser" placeholder="Enter username" class="w-full bg-[#080c10] border border-gray-800 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase font-bold text-gray-400 block mb-1">Password</label>
+                    <input type="password" id="adminPass" placeholder="Enter password" class="w-full bg-[#080c10] border border-gray-800 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <button onclick="checkAdminLogin()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded text-sm transition">Login to Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboardContent" class="hidden max-w-[1600px] mx-auto space-y-6">
+        
+        <!-- Top Navbar -->
+        <header class="flex justify-between items-center py-2 border-b border-gray-800">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-gear text-emerald-400 text-xl"></i>
+                <h1 class="text-lg md:text-xl font-bold text-red-500">Trading Zone Master Control</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="text-xs text-emerald-400 font-bold flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> System Live
+                </span>
+                <button onclick="logoutAdmin()" class="bg-red-500 hover:bg-red-600 text-white font-bold text-xs px-3 py-1.5 rounded">Logout <i class="fa-solid fa-right-from-bracket ml-1"></i></button>
+            </div>
+        </header>
+
+        <!-- Global Notice Broadcast -->
+        <div class="dark-card p-4 rounded-xl">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-emerald-400 font-bold text-xs uppercase flex items-center gap-2">
+                    <i class="fa-solid fa-bullhorn"></i> Global Notice Broadcast
+                </span>
+                <span class="text-xs text-emerald-400">Send real-time alerts to all app users</span>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" id="globalMsgInput" placeholder="Write global notification message..." class="flex-1 bg-[#080c10] border border-gray-800 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                <button onclick="sendGlobalNotice()" class="bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-4 py-2 rounded">Broadcast Notice</button>
+            </div>
+        </div>
+
+        <!-- Registered Users & Account Controls Table -->
+        <div class="dark-card p-4 rounded-xl">
+            <div class="flex justify-between items-center mb-3">
+                <span class="text-emerald-400 font-bold text-xs uppercase flex items-center gap-2">
+                    <i class="fa-solid fa-users"></i> Registered Users & Account Controls
+                </span>
+                <span class="text-xs text-emerald-400">Manage balances, outcomes, and suspend/unsuspend status</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="text-gray-400 uppercase border-b border-gray-800">
+                            <th class="pb-3">User Details</th>
+                            <th class="pb-3">Name</th>
+                            <th class="pb-3">Account Balance ($)</th>
+                            <th class="pb-3">Outcome Rigging (Win/Loss)</th>
+                            <th class="pb-3">Account Status</th>
+                            <th class="pb-3 text-right">Action (Suspend / Delete)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableList" class="divide-y divide-gray-800/60">
+                        <tr><td colspan="6" class="py-4 text-center text-gray-500">Loading live user database...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Grid: Pending Withdrawals & Live Support Desk -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Pending Withdrawals Section -->
+            <div class="dark-card p-4 rounded-xl flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-emerald-400 font-bold text-xs uppercase flex items-center gap-2">
+                            <i class="fa-solid fa-wallet"></i> Pending Withdrawals
+                        </span>
+                        <span class="text-xs text-emerald-400">Approve or Reject cashouts</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="text-gray-400 uppercase border-b border-gray-800">
+                                    <th class="pb-2">User Email</th>
+                                    <th class="pb-2">Payment Method & Account</th>
+                                    <th class="pb-2">Amount</th>
+                                    <th class="pb-2 text-right">Approve / Reject</th>
+                                </tr>
+                            </thead>
+                            <tbody id="withdrawalRequestsList" class="divide-y divide-gray-800/60">
+                                <tr><td colspan="4" class="py-4 text-center text-gray-500">No pending withdrawal requests.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Support Desk Section -->
+            <div class="dark-card p-4 rounded-xl flex flex-col h-[350px]">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-emerald-400 font-bold text-xs uppercase flex items-center gap-2">
+                        <i class="fa-solid fa-comments"></i> Live Support Desk
+                    </span>
+                    <span class="text-xs text-emerald-400">Direct messaging with users</span>
+                </div>
+
+                <select id="chatUserSelect" onchange="loadUserChatHistory()" class="w-full bg-[#080c10] border border-gray-800 text-xs text-white rounded p-2 mb-2 focus:outline-none focus:border-emerald-500">
+                    <option value="">-- Select Active Chat User --</option>
+                </select>
+
+                <div id="adminChatContainer" class="flex-1 bg-[#080c10] border border-gray-800 rounded p-3 overflow-y-auto space-y-2 mb-2 flex flex-col">
+                    <p class="text-xs text-gray-500 text-center my-auto">Select a user from dropdown to start live chat</p>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="adminReplyMsg" placeholder="Type reply message..." class="flex-1 bg-[#080c10] border border-gray-800 rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <button onclick="sendAdminChatReply()" class="bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-4 py-1.5 rounded">Reply</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Firebase & Admin Auth Logic -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyARAby15qBOevcTYlXuuCXiajurciaPhPY",
+            authDomain: "trading-30ed7.firebaseapp.com",
+            databaseURL: "https://trading-30ed7-default-rtdb.firebaseio.com",
+            projectId: "trading-30ed7",
+            storageBucket: "trading-30ed7.firebasestorage.app",
+            messagingSenderId: "759569219463",
+            appId: "1:759569219463:web:21450f729780b315e3dd22"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.database();
+
+        // Check login state on page load
+        window.onload = function() {
+            if (localStorage.getItem('adminSessionActive') === 'true') {
+                showDashboard();
+            }
+        };
+
+        function checkAdminLogin() {
+            const u = document.getElementById('adminUser').value;
+            const p = document.getElementById('adminPass').value;
+
+            if (u === 'Zttt0' && p === '!@#QWEAS') {
+                localStorage.setItem('adminSessionActive', 'true');
+                showDashboard();
+            } else {
+                alert('Invalid Username or Password!');
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('adminLoginModal').style.display = 'none';
+            document.getElementById('dashboardContent').classList.remove('hidden');
+            initRealtimeAdminListeners();
+        }
+
+        function logoutAdmin() {
+            localStorage.removeItem('adminSessionActive');
+            location.reload();
+        }
+
+        // Initialize Realtime Sync
+        function initRealtimeAdminListeners() {
+            
+            // 1. Listen to Users List
+            db.ref('users').on('value', (snapshot) => {
+                const tbody = document.getElementById('userTableList');
+                const chatSelect = document.getElementById('chatUserSelect');
+                
+                tbody.innerHTML = '';
+                const currentChatUser = chatSelect.value;
+                chatSelect.innerHTML = '<option value="">-- Select Active Chat User --</option>';
+
+                if (!snapshot.exists()) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-gray-500">No users found in database.</td></tr>';
+                    return;
+                }
+
+                snapshot.forEach((child) => {
+                    const u = child.val();
+                    const uid = u.uid || child.key;
+                    const isSuspended = u.isSuspended || false;
+                    const mode = u.forceTradeMode || 'RANDOM';
+
+                    // Populate User Table
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="py-3">
+                                <b class="text-white text-xs block">${u.email || 'N/A'}</b>
+                                <span class="text-[10px] text-gray-500">ID: ${uid}</span>
+                            </td>
+                            <td class="py-3 font-semibold text-gray-300">${(u.firstName || '') + ' ' + (u.lastName || '')}</td>
+                            <td class="py-3">
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="bal_${uid}" value="${parseFloat(u.balance || 0).toFixed(2)}" class="w-20 bg-[#080c10] border border-gray-800 rounded px-2 py-1 text-white font-mono text-xs">
+                                    <button onclick="saveUserBalance('${uid}')" class="bg-sky-500 hover:bg-sky-400 text-black font-bold px-2 py-1 rounded text-[10px]">Save</button>
+                                </div>
+                            </td>
+                            <td class="py-3">
+                                <select onchange="changeOutcomeMode('${uid}', this.value)" class="bg-[#080c10] border border-gray-800 text-white rounded px-2 py-1 text-xs">
+                                    <option value="RANDOM" ${mode==='RANDOM'?'selected':''}>🎲 Fair (50/50)</option>
+                                    <option value="WIN" ${mode==='WIN'?'selected':''}>🟢 Force WIN</option>
+                                    <option value="LOSS" ${mode==='LOSS'?'selected':''}>🔴 Force LOSS</option>
+                                </select>
+                            </td>
+                            <td class="py-3 font-bold">
+                                ${isSuspended ? '<span class="text-red-500">SUSPENDED 🚫</span>' : '<span class="text-emerald-400">ACTIVE ✓</span>'}
+                            </td>
+                            <td class="py-3 text-right">
+                                <div class="flex items-center justify-end gap-2">
+                                    <button onclick="toggleUserSuspend('${uid}', ${isSuspended})" class="${isSuspended ? 'bg-emerald-500 text-black' : 'bg-red-500 text-white'} px-3 py-1 rounded font-bold text-[10px]">
+                                        ${isSuspended ? 'Unsuspend ID' : 'Suspend ID'}
+                                    </button>
+                                    <button onclick="deleteUserPermanently('${uid}', '${u.email}')" class="bg-red-700 hover:bg-red-800 text-white px-3 py-1 rounded font-bold text-[10px]">
+                                        <i class="fa-solid fa-trash"></i> Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+
+                    // Populate Chat Dropdown
+                    const selectedAttr = currentChatUser === uid ? 'selected' : '';
+                    chatSelect.innerHTML += `<option value="${uid}" ${selectedAttr}>${u.email} (${u.firstName || 'User'})</option>`;
+                });
+            });
+
+            // 2. Listen to Withdrawal Requests
+            db.ref('withdrawals').on('value', (snapshot) => {
+                const tbody = document.getElementById('withdrawalRequestsList');
+                tbody.innerHTML = '';
+
+                if (!snapshot.exists()) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-gray-500">No pending withdrawal requests.</td></tr>';
+                    return;
+                }
+
+                snapshot.forEach((child) => {
+                    const w = child.val();
+                    const wKey = child.key;
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-800/30">
+                            <td class="py-2.5">
+                                <span class="font-bold text-white block">${w.userEmail || 'N/A'}</span>
+                                <span class="text-[10px] text-gray-500">${w.time || ''}</span>
+                            </td>
+                            <td class="py-2.5">
+                                <span class="text-emerald-400 font-semibold block">${w.method}</span>
+                                <span class="text-gray-400 font-mono text-[10px]">${w.account}</span>
+                            </td>
+                            <td class="py-2.5 font-bold text-white">$${parseFloat(w.amount).toFixed(2)}</td>
+                            <td class="py-2.5 text-right space-x-1">
+                                <button onclick="processWithdrawal('${wKey}', 'APPROVE')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-2.5 py-1 rounded text-[10px]">Approve</button>
+                                <button onclick="processWithdrawal('${wKey}', 'REJECT', '${w.userId}', ${w.amount})" class="bg-red-600 hover:bg-red-500 text-white font-bold px-2.5 py-1 rounded text-[10px]">Reject</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            });
+        }
+
+        // Action: Save Balance
+        function saveUserBalance(uid) {
+            const amt = parseFloat(document.getElementById('bal_' + uid).value);
+            if (isNaN(amt)) return alert('Enter a valid balance');
+            db.ref('users/' + uid + '/balance').set(amt).then(() => alert('Balance Updated Successfully!'));
+        }
+
+        // Action: Change Outcome Mode
+        function changeOutcomeMode(uid, mode) {
+            db.ref('users/' + uid + '/forceTradeMode').set(mode);
+        }
+
+        // Action: Toggle Suspend
+        function toggleUserSuspend(uid, currentStatus) {
+            db.ref('users/' + uid + '/isSuspended').set(!currentStatus);
+        }
+
+        // Action: Permanent Delete User
+        function deleteUserPermanently(uid, email) {
+            if (confirm(`Are you sure you want to permanently delete user: ${email}? This cannot be undone.`)) {
+                db.ref('users/' + uid).remove();
+                db.ref('tradeHistory/' + uid).remove();
+                db.ref('chats/' + uid).remove();
+                alert('User account deleted permanently.');
+            }
+        }
+
+        // Action: Send Global Notice
+        function sendGlobalNotice() {
+            const msg = document.getElementById('globalMsgInput').value.trim();
+            if (!msg) return alert('Please write a message first.');
+            db.ref('notifications').push({ text: msg, time: new Date().toLocaleTimeString() }).then(() => {
+                alert('Global notice broadcasted!');
+                document.getElementById('globalMsgInput').value = '';
+            });
+        }
+
+        // Action: Process Withdrawal Request
+        function processWithdrawal(wKey, action, uid, amount) {
+            if (action === 'APPROVE') {
+                db.ref('withdrawals/' + wKey).remove().then(() => alert('Withdrawal Approved!'));
+            } else if (action === 'REJECT') {
+                db.ref('users/' + uid + '/balance').transaction((curr) => (curr || 0) + amount).then(() => {
+                    db.ref('withdrawals/' + wKey).remove();
+                    alert('Withdrawal Rejected & Balance Refunded to User!');
+                });
+            }
+        }
+
+        // Live Chat System Sync
+        let chatListenerRef = null;
+        function loadUserChatHistory() {
+            const uid = document.getElementById('chatUserSelect').value;
+            const container = document.getElementById('adminChatContainer');
+
+            if (chatListenerRef) chatListenerRef.off();
+
+            if (!uid) {
+                container.innerHTML = '<p class="text-xs text-gray-500 text-center my-auto">Select a user from dropdown to start live chat</p>';
+                return;
+            }
+
+            chatListenerRef = db.ref('chats/' + uid);
+            chatListenerRef.on('value', (snapshot) => {
+                container.innerHTML = '';
+                if (!snapshot.exists()) {
+                    container.innerHTML = '<p class="text-xs text-gray-500 text-center my-auto">No chat history with this user.</p>';
+                    return;
+                }
+
+                snapshot.forEach((child) => {
+                    const c = child.val();
+                    const isAdmin = c.sender === 'admin';
+                    
+                    container.innerHTML += `
+                        <div class="max-w-[80%] ${isAdmin ? 'ml-auto bg-emerald-500/20 border border-emerald-500/30 text-emerald-300' : 'mr-auto bg-gray-800 text-gray-200'} p-2 rounded text-xs">
+                            <span class="font-bold block text-[10px] text-gray-400 mb-0.5">${isAdmin ? 'Admin (You)' : 'User'} - ${c.time || ''}</span>
+                            ${c.text}
+                        </div>
+                    `;
+                });
+                container.scrollTop = container.scrollHeight;
+            });
+        }
+
+        // Action: Send Live Reply
+        function sendAdminChatReply() {
+            const uid = document.getElementById('chatUserSelect').value;
+            const msgInput = document.getElementById('adminReplyMsg');
+            const msg = msgInput.value.trim();
+
+            if (!uid) return alert('Select a user first.');
+            if (!msg) return;
+
+            db.ref('chats/' + uid).push({
+                sender: 'admin',
+                text: msg,
+                time: new Date().toLocaleTimeString()
+            }).then(() => {
+                msgInput.value = '';
+            });
+        }
+    </script>
+</body>
+</html>
